@@ -1,0 +1,37 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+      - name: build
+        run: |
+          ZIP=$(ls *source*.zip 2>/dev/null | sort -V | tail -1)
+          if [ -n "$ZIP" ]; then
+            echo "Entpacke $ZIP"
+            unzip -oq "$ZIP" -d _src
+            START=_src
+          else
+            START=.
+          fi
+          FILE=$(find "$START" -name build.gradle -not -path './.git/*' | sort | head -1)
+          if [ -z "$FILE" ]; then
+            echo "Kein build.gradle gefunden. Lade die Source-ZIP ins Repo hoch."
+            exit 1
+          fi
+          DIR=$(dirname "$FILE")
+          echo "DIR=$DIR" >> "$GITHUB_ENV"
+          cd "$DIR"
+          gradle build --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 7mxrlon-jar
+          path: ${{ env.DIR }}/build/libs/*.jar
